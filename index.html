@@ -303,7 +303,13 @@
     <div class="panel">
       <div class="panel-head">
         <h3>Trig AAF WETV <span class="sub">(wSubTtType 30207)</span></h3>
-        <button class="small" onclick="ta_copy('taOutWetv', this)">Copy</button>
+        <div class="ta-event">
+          <select id="taWetvEvent" aria-label="eventType ของ WETV" title="eventType ของคำสั่ง WETV" onchange="ta_wetvEventChanged()">
+            <option value="reactive" selected>reactive</option>
+            <option value="activate">activate</option>
+          </select>
+          <button class="small" onclick="ta_copy('taOutWetv', this)">Copy</button>
+        </div>
       </div>
       <textarea id="taOutWetv" readonly placeholder="ยังไม่มีข้อมูล"></textarea>
     </div>

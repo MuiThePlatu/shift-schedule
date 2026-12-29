@@ -1,5 +1,5 @@
 // สคริปต์ทดสอบ parse/generate ของ Trig AAF — รันด้วย: node test/trigaaf.test.js
-const { ta_parse, ta_generate } = require('../js/trigaaf.js');
+const { ta_parse, ta_generate, ta_setWetvEvent } = require('../js/trigaaf.js');
 
 // ───────────────────────────────────────────────
 // ข้อมูลทดสอบ 3 package (1008 + 1005 = ใช้ได้, 1009 = ต้องถูกข้าม)
@@ -79,6 +79,18 @@ check('ข้อมูลว่าง → Monomax ว่าง', empty.monomax.l
 const res50 = ta_generate(INPUT, 50, '20260923');
 check('เลขเริ่ม 50 → iQIYI ได้ 000050', res50.iqiyi[0].includes('AISPLAY_By_NOC_20260923_000050'), true);
 check('เลขเริ่ม 50 → WETV ได้ 000051', res50.wetv[0].includes('AISPLAY_By_NOC_20260923_000051'), true);
+
+// ── เลือก eventType ของ WETV ────────────────────
+const EXPECT_WETV_ACT = EXPECT_WETV.replace('"eventType":"reactive"', '"eventType":"activate"');
+const resAct = ta_generate(INPUT, 1, '20260923', 'activate');
+check('WETV เลือก activate', resAct.wetv[0], EXPECT_WETV_ACT);
+check('WETV เลือก reactive', ta_generate(INPUT, 1, '20260923', 'reactive').wetv[0], EXPECT_WETV);
+check('WETV เลือก activate → iQIYI ไม่เปลี่ยน', resAct.iqiyi[0], EXPECT_IQIYI);
+check('WETV เลือก reactive → Monomax ไม่เปลี่ยน', ta_generate(INPUT, 1, '20260923', 'reactive').monomax[0], EXPECT_MONOMAX);
+check('ค่า eventType ไม่ถูกต้อง → reactive', ta_generate(INPUT, 1, '20260923', 'xxx').wetv[0], EXPECT_WETV);
+check('สลับคำสั่งที่สร้างแล้วเป็น activate (ทุกบรรทัด)',
+  ta_setWetvEvent(EXPECT_WETV + '\n' + EXPECT_WETV, 'activate'), EXPECT_WETV_ACT + '\n' + EXPECT_WETV_ACT);
+check('สลับกลับเป็น reactive', ta_setWetvEvent(EXPECT_WETV_ACT, 'reactive'), EXPECT_WETV);
 
 console.log(failed === 0 ? '\nผ่านทั้งหมด ✅' : `\nไม่ผ่าน ${failed} ข้อ ❌`);
 process.exit(failed === 0 ? 0 : 1);
