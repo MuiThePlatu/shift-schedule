@@ -10,8 +10,13 @@ const TA_COUNTER_OFFSET = 4;        // ช่องที่ 5 นับจา�
 const TA_WETV           = '30207';
 const TA_IQIYI          = '30091';
 const TA_MONOMAX        = '50028';
-// wSubTtType ที่ใช้ eventType = activate (ที่เหลือใช้ reactive)
-const TA_ACTIVATE_TYPES = [TA_IQIYI, TA_MONOMAX];
+const TA_EVENT_TYPES    = ['reactive', 'activate'];
+// WETV เลือก eventType ได้จากหน้าเว็บ (ค่าเริ่มต้น reactive) — iQIYI/Monomax ใช้ activate เสมอ
+const TA_WETV_DEFAULT_EVENT = 'reactive';
+
+function ta_wetvEvent(v) {
+  return TA_EVENT_TYPES.includes(v) ? v : TA_WETV_DEFAULT_EVENT;
+}
 
 // บรรทัดที่ขึ้นต้นด้วย "<เบอร์>;Text:AmfCounterDetail=" คือจุดเริ่ม package ใหม่
 const TA_PKG_START_RE = /^\s*\d+\s*;\s*Text:AmfCounterDetail=/;
@@ -106,10 +111,10 @@ function ta_parse(raw) {
   return ta_splitRecords(raw).map(ta_parsePackage);
 }
 
-function ta_buildCommand(pkg, appId, commandId) {
+function ta_buildCommand(pkg, appId, commandId, wetvEvent) {
   return TA_TEMPLATE
     .replace('{commandId}',   commandId)
-    .replace('{eventType}',   TA_ACTIVATE_TYPES.includes(appId.slice(0, 5)) ? 'activate' : 'reactive')
+    .replace('{eventType}',   appId.slice(0, 5) === TA_WETV ? ta_wetvEvent(wetvEvent) : 'activate')
     .replace('{msisdn}',      pkg.msisdn)
     .replace('{packageNo}',   pkg.packageNo)
     .replace('{packageName}', pkg.packageName)
@@ -119,7 +124,7 @@ function ta_buildCommand(pkg, appId, commandId) {
 }
 
 // สร้างคำสั่งทั้งหมด — เลขลำดับรันต่อเนื่องข้ามทุกกล่อง
-function ta_generate(raw, startSeq, dateStr) {
+function ta_generate(raw, startSeq, dateStr, wetvEvent) {
   const packages = ta_parse(raw);
   const wetv = [];
   const iqiyi = [];
@@ -139,7 +144,7 @@ function ta_generate(raw, startSeq, dateStr) {
             return;
           }
           const commandId = 'AISPLAY_By_NOC_' + dateStr + '_' + ta_pad6(seq++);
-          buckets[wSubTtType].push(ta_buildCommand(pkg, appId, commandId));
+          buckets[wSubTtType].push(ta_buildCommand(pkg, appId, commandId, wetvEvent));
         });
       });
   });
@@ -172,7 +177,8 @@ function ta_generateUI() {
 
   document.getElementById('taDate').value = dateStr;
 
-  const res = ta_generate(raw, isNaN(startSeq) ? 1 : startSeq, dateStr);
+  const res = ta_generate(raw, isNaN(startSeq) ? 1 : startSeq, dateStr,
+                          document.getElementById('taWetvEvent').value);
 
   document.getElementById('taOutWetv').value  = res.wetv.length  ? res.wetv.join('\n')  : 'ไม่พบ';
   document.getElementById('taOutIqiyi').value = res.iqiyi.length ? res.iqiyi.join('\n') : 'ไม่พบ';
@@ -196,6 +202,16 @@ function ta_generateUI() {
     html = `<div class="info">ไม่พบ package ในข้อมูลที่วาง</div>`;
   }
   summary.innerHTML = html;
+}
+
+// สลับ eventType ของคำสั่ง WETV ที่สร้างไว้แล้ว — ไม่ต้อง Generate ใหม่ และไม่กระทบกล่องอื่น/เลขลำดับ
+function ta_setWetvEvent(commands, wetvEvent) {
+  return commands.replace(/"eventType":"(?:reactive|activate)"/g, `"eventType":"${ta_wetvEvent(wetvEvent)}"`);
+}
+
+function ta_wetvEventChanged() {
+  const out = document.getElementById('taOutWetv');
+  out.value = ta_setWetvEvent(out.value, document.getElementById('taWetvEvent').value);
 }
 
 function ta_esc(s) {
@@ -222,5 +238,5 @@ function ta_clear() {
 
 // export สำหรับสคริปต์ทดสอบใน Node
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { ta_parse, ta_generate, ta_buildCommand, ta_fmtTime, ta_splitRecords, TA_TEMPLATE };
+  module.exports = { ta_parse, ta_generate, ta_buildCommand, ta_setWetvEvent, ta_fmtTime, ta_splitRecords, TA_TEMPLATE };
 }
